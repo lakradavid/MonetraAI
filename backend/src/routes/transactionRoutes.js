@@ -8,6 +8,7 @@ const {
   updateTransaction,
   deleteTransaction,
   bulkDelete,
+  deleteAll,
 } = require('../controllers/transactionController');
 const { protect } = require('../middleware/auth');
 const validate = require('../middleware/validate');
@@ -25,6 +26,7 @@ router.get('/', getTransactions);
 router.get('/:id', getTransaction);
 router.post('/', txValidation, validate, createTransaction);
 router.put('/:id', updateTransaction);
+router.delete('/all', deleteAll);
 router.delete('/bulk', bulkDelete);
 router.delete('/:id', deleteTransaction);
 

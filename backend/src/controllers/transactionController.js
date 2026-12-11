@@ -98,11 +98,17 @@ const bulkDelete = async (req, res) => {
   res.json({ success: true, deleted: result.deletedCount });
 };
 
-module.exports = {
+
+// DELETE /api/transactions/all  (delete every transaction for the logged-in user)
+const deleteAll = async (req, res) => {
+  const result = await Transaction.deleteMany({ userId: req.user._id });
+  res.json({ success: true, deleted: result.deletedCount });
+};module.exports = {
   getTransactions,
   getTransaction,
   createTransaction,
   updateTransaction,
   deleteTransaction,
   bulkDelete,
+  deleteAll,
 };

@@ -1,11 +1,11 @@
 import { useEffect, useState, useCallback } from 'react';
-import { Plus, Search, Filter, Trash2, Edit3, ArrowUpDown } from 'lucide-react';
+import { Plus, Search, Trash2, Edit3, ArrowUpDown, CheckSquare } from 'lucide-react';
 import { motion } from 'framer-motion';
 import api from '../services/api';
 import Modal from '../components/ui/Modal';
 import { PageLoader } from '../components/ui/LoadingSpinner';
 import EmptyState from '../components/ui/EmptyState';
-import { formatCurrency, formatDate, CATEGORY_COLORS, CATEGORY_ICONS } from '../utils/formatters';
+import { formatCurrency, formatDate, CATEGORY_ICONS } from '../utils/formatters';
 
 const CATEGORIES = ['Food','Shopping','Transportation','Healthcare','Education',
   'Entertainment','Rent','Utilities','Salary','Investments','Freelance','Refund','Other'];
@@ -26,8 +26,14 @@ export default function Transactions() {
   const [filters, setFilters] = useState({ search: '', category: '', type: '', page: 1 });
   const [deleteId, setDeleteId] = useState(null);
 
+  // selection state
+  const [selected, setSelected] = useState(new Set());
+  const [confirmBulk, setConfirmBulk] = useState(false);  // delete selected
+  const [confirmAll, setConfirmAll] = useState(false);     // delete all
+
   const fetchTransactions = useCallback(async () => {
     setLoading(true);
+    setSelected(new Set());
     try {
       const params = new URLSearchParams({
         page: filters.page, limit: 15,
@@ -45,6 +51,25 @@ export default function Transactions() {
 
   useEffect(() => { fetchTransactions(); }, [fetchTransactions]);
 
+  // ── selection helpers ──────────────────────────────────────────────────────
+  const allSelected = transactions.length > 0 && transactions.every((tx) => selected.has(tx._id));
+  const someSelected = selected.size > 0;
+
+  const toggleAll = () => {
+    if (allSelected) {
+      setSelected(new Set());
+    } else {
+      setSelected(new Set(transactions.map((tx) => tx._id)));
+    }
+  };
+
+  const toggleOne = (id) => {
+    const next = new Set(selected);
+    next.has(id) ? next.delete(id) : next.add(id);
+    setSelected(next);
+  };
+
+  // ── crud ──────────────────────────────────────────────────────────────────
   const openCreate = () => { setEditTx(null); setForm(EMPTY_FORM); setModalOpen(true); };
   const openEdit = (tx) => {
     setEditTx(tx);
@@ -81,6 +106,18 @@ export default function Transactions() {
     fetchTransactions();
   };
 
+  const handleDeleteSelected = async () => {
+    await api.delete('/transactions/bulk', { data: { ids: [...selected] } });
+    setConfirmBulk(false);
+    fetchTransactions();
+  };
+
+  const handleDeleteAll = async () => {
+    await api.delete('/transactions/all');
+    setConfirmAll(false);
+    fetchTransactions();
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -91,9 +128,27 @@ export default function Transactions() {
             {pagination.total || 0} total transactions
           </p>
         </div>
-        <button onClick={openCreate} className="btn-primary flex items-center gap-2">
-          <Plus size={18} /> Add Transaction
-        </button>
+        <div className="flex items-center gap-2 flex-wrap">
+          {someSelected && (
+            <button
+              onClick={() => setConfirmBulk(true)}
+              className="flex items-center gap-2 px-4 py-2.5 bg-red-500/15 hover:bg-red-500/25 text-red-400 font-semibold rounded-xl transition-colors text-sm"
+            >
+              <Trash2 size={16} />
+              Delete Selected ({selected.size})
+            </button>
+          )}
+          <button
+            onClick={() => setConfirmAll(true)}
+            className="flex items-center gap-2 px-4 py-2.5 bg-red-500/10 hover:bg-red-500/20 text-red-500 font-semibold rounded-xl transition-colors text-sm border border-red-500/20"
+          >
+            <Trash2 size={16} />
+            Delete All
+          </button>
+          <button onClick={openCreate} className="btn-primary flex items-center gap-2">
+            <Plus size={18} /> Add Transaction
+          </button>
+        </div>
       </div>
 
       {/* Filters */}
@@ -142,6 +197,15 @@ export default function Transactions() {
             <table className="w-full">
               <thead>
                 <tr className="border-b border-navy-700">
+                  {/* Select-all checkbox */}
+                  <th className="px-4 py-3 w-10">
+                    <input
+                      type="checkbox"
+                      checked={allSelected}
+                      onChange={toggleAll}
+                      className="w-4 h-4 rounded accent-emerald-500 cursor-pointer"
+                    />
+                  </th>
                   {['Description', 'Category', 'Date', 'Type', 'Amount', ''].map((h) => (
                     <th key={h} className="text-left text-gray-500 text-xs font-medium px-4 py-3 uppercase tracking-wider">
                       {h}
@@ -155,8 +219,17 @@ export default function Transactions() {
                     key={tx._id}
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
-                    className="border-b border-navy-800 hover:bg-navy-800/50 transition-colors"
+                    className={`border-b border-navy-800 transition-colors
+                      ${selected.has(tx._id) ? 'bg-red-500/5' : 'hover:bg-navy-800/50'}`}
                   >
+                    <td className="px-4 py-3">
+                      <input
+                        type="checkbox"
+                        checked={selected.has(tx._id)}
+                        onChange={() => toggleOne(tx._id)}
+                        className="w-4 h-4 rounded accent-emerald-500 cursor-pointer"
+                      />
+                    </td>
                     <td className="px-4 py-3">
                       <p className="text-white text-sm font-medium">{tx.description}</p>
                       {tx.notes && <p className="text-gray-500 text-xs">{tx.notes}</p>}
@@ -264,13 +337,40 @@ export default function Transactions() {
         </form>
       </Modal>
 
-      {/* Delete confirmation */}
+      {/* Delete single confirmation */}
       <Modal open={!!deleteId} onClose={() => setDeleteId(null)} title="Delete Transaction" size="sm">
         <p className="text-gray-400 mb-6">Are you sure you want to delete this transaction? This cannot be undone.</p>
         <div className="flex gap-3">
           <button onClick={() => setDeleteId(null)} className="btn-secondary flex-1">Cancel</button>
           <button onClick={() => handleDelete(deleteId)} className="flex-1 bg-red-500 hover:bg-red-600 text-white font-semibold py-2.5 rounded-xl transition-colors">
             Delete
+          </button>
+        </div>
+      </Modal>
+
+      {/* Delete selected confirmation */}
+      <Modal open={confirmBulk} onClose={() => setConfirmBulk(false)} title="Delete Selected" size="sm">
+        <p className="text-gray-400 mb-6">
+          Delete <span className="text-white font-semibold">{selected.size}</span> selected transaction{selected.size !== 1 ? 's' : ''}? This cannot be undone.
+        </p>
+        <div className="flex gap-3">
+          <button onClick={() => setConfirmBulk(false)} className="btn-secondary flex-1">Cancel</button>
+          <button onClick={handleDeleteSelected} className="flex-1 bg-red-500 hover:bg-red-600 text-white font-semibold py-2.5 rounded-xl transition-colors">
+            Delete {selected.size} Transaction{selected.size !== 1 ? 's' : ''}
+          </button>
+        </div>
+      </Modal>
+
+      {/* Delete all confirmation */}
+      <Modal open={confirmAll} onClose={() => setConfirmAll(false)} title="Delete All Transactions" size="sm">
+        <p className="text-gray-400 mb-2">
+          This will permanently delete <span className="text-white font-semibold">all {pagination.total} transactions</span> in your account.
+        </p>
+        <p className="text-red-400 text-sm mb-6">This action cannot be undone.</p>
+        <div className="flex gap-3">
+          <button onClick={() => setConfirmAll(false)} className="btn-secondary flex-1">Cancel</button>
+          <button onClick={handleDeleteAll} className="flex-1 bg-red-500 hover:bg-red-600 text-white font-semibold py-2.5 rounded-xl transition-colors">
+            Delete All
           </button>
         </div>
       </Modal>
