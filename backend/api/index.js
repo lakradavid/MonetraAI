@@ -18,11 +18,12 @@ const statementRoutes = require('../src/routes/statementRoutes');
 const aiRoutes = require('../src/routes/aiRoutes');
 
 const app = express();
+app.set('trust proxy', 1);
 
 app.use(helmet());
 app.use(
   cors({
-    origin: process.env.CORS_ORIGIN || '*',
+    origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',').map((s) => s.trim()) : true,
     credentials: true,
   })
 );
@@ -59,7 +60,7 @@ app.use(errorHandler);
 let isConnected = false;
 const handler = async (req, res) => {
   // Health check bypasses DB requirement
-  if (req.url === '/health' || req.url === '/health/') {
+  if (req.url === '/health' || req.url === '/health/' || req.url === '/api/health') {
     return res.json({ status: 'ok', service: 'monetra-ai-backend' });
   }
   if (!isConnected) {

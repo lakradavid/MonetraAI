@@ -25,7 +25,14 @@ const uploadStatement = async (req, res) => {
     processingStatus: 'processing',
   });
 
-  // Send to Python AI engine for extraction (async — don't await)
+  // Send to Python AI engine for extraction.
+  // Await in serverless/production so the invocation isn't frozen before processing finishes.
+  if (process.env.VERCEL) {
+    await processStatement(statement, req.user._id.toString());
+    const updated = await UploadedStatement.findById(statement._id).lean();
+    return res.status(201).json({ success: true, statement: updated || statement });
+  }
+
   processStatement(statement, req.user._id.toString()).catch((err) =>
     console.error('Statement processing error:', err.message)
   );
@@ -35,18 +42,17 @@ const uploadStatement = async (req, res) => {
 
 async function processStatement(statement, userId) {
   try {
-    const formData = new (require('form-data'))();
-    formData.append('file', fs.createReadStream(statement.filePath), {
-      filename: statement.originalName,
-      contentType: statement.fileType === 'pdf' ? 'application/pdf' : 'text/csv',
-    });
+    const fileBuffer = await fs.promises.readFile(statement.filePath);
+    const contentType = statement.fileType === 'pdf' ? 'application/pdf' : 'text/csv';
+    const formData = new FormData();
+    formData.append('file', new Blob([fileBuffer], { type: contentType }), statement.originalName);
     formData.append('userId', userId);
     formData.append('statementId', statement._id.toString());
 
     const response = await axios.post(
       `${process.env.AI_ENGINE_URL}/ai/statements/extract`,
       formData,
-      { headers: formData.getHeaders(), timeout: 60000 }
+      { timeout: 60000 }
     );
 
     await UploadedStatement.findByIdAndUpdate(statement._id, {
@@ -58,6 +64,10 @@ async function processStatement(statement, userId) {
       processingStatus: 'failed',
       errorMessage: err.message,
     });
+  } finally {
+    if (process.env.VERCEL && statement.filePath) {
+      fs.promises.unlink(statement.filePath).catch(() => {});
+    }
   }
 }
 
