@@ -44,8 +44,6 @@ if (process.env.NODE_ENV !== 'test') {
   app.use(morgan('dev'));
 }
 
-app.get('/health', (_req, res) => res.json({ status: 'ok', service: 'monetra-ai-backend' }));
-
 app.use('/api/auth', authRoutes);
 app.use('/api/transactions', transactionRoutes);
 app.use('/api/dashboard', dashboardRoutes);
@@ -60,6 +58,10 @@ app.use(errorHandler);
 // Connect to MongoDB once (cached across warm invocations)
 let isConnected = false;
 const handler = async (req, res) => {
+  // Health check bypasses DB requirement
+  if (req.url === '/health' || req.url === '/health/') {
+    return res.json({ status: 'ok', service: 'monetra-ai-backend' });
+  }
   if (!isConnected) {
     try {
       await connectDB();
