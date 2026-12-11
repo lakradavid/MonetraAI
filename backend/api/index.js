@@ -61,8 +61,13 @@ app.use(errorHandler);
 let isConnected = false;
 const handler = async (req, res) => {
   if (!isConnected) {
-    await connectDB();
-    isConnected = true;
+    try {
+      await connectDB();
+      isConnected = true;
+    } catch (err) {
+      console.error('DB connection failed:', err.message);
+      return res.status(503).json({ success: false, message: 'Database unavailable', error: err.message });
+    }
   }
   return app(req, res);
 };
