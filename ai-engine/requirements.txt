@@ -1,0 +1,38 @@
+fastapi==0.111.0
+uvicorn[standard]==0.29.0
+python-dotenv==1.0.1
+pydantic==2.7.1
+pydantic-settings==2.2.1
+
+# Database
+motor==3.4.0          # async MongoDB driver
+pymongo==4.7.1
+
+# AI / LLM
+google-generativeai==0.5.4
+langchain==0.1.20
+langchain-google-genai==1.0.3
+langchain-community==0.0.38
+openai==1.30.1        # optional fallback
+
+# RAG / Embeddings
+chromadb==0.5.0
+sentence-transformers==2.7.0
+
+# ML
+scikit-learn==1.5.0
+pandas==2.2.2
+numpy==1.26.4
+matplotlib==3.9.0
+
+# File parsing
+pdfplumber==0.11.0
+
+# Forms / multipart
+python-multipart==0.0.9
+
+# HTTP client
+httpx==0.27.0
+
+# Utilities
+python-jose[cryptography]==3.3.0  # JWT verification
