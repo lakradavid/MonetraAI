@@ -6,9 +6,11 @@ const router = express.Router();
 const { uploadStatement, getStatements, getStatement, importStatement } = require('../controllers/statementController');
 const { protect } = require('../middleware/auth');
 
-// Store uploads in backend/uploads/
-const uploadDir = path.join(__dirname, '../../uploads');
-if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
+// Use /tmp on Vercel (read-only FS), local uploads/ elsewhere
+const uploadDir = process.env.NODE_ENV === 'production'
+  ? '/tmp'
+  : path.join(__dirname, '../../uploads');
+if (uploadDir !== '/tmp' && !fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
 
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => cb(null, uploadDir),
